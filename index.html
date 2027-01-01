@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#070a0f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Oracle" />
+  <link id="pwaManifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Oracle%22%2C%22short_name%22%3A%22Oracle%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23070a0f%22%2C%22theme_color%22%3A%22%23070a0f%22%7D" />
   <title>Oracle</title>
   <style>
     :root {
@@ -17,9 +22,11 @@
       --accent-2: #818cf8;
       --accent-soft: rgba(56, 189, 248, 0.14);
       --ok: #34d399;
-      --ok-soft: rgba(52, 211, 153, 0.14);
+      --ok-soft: rgba(52, 211, 153, 0.15);
       --warn: #fbbf24;
-      --warn-soft: rgba(251, 191, 36, 0.14);
+      --warn-soft: rgba(251, 191, 36, 0.15);
+      --bad: #fb7185;
+      --bad-soft: rgba(251, 113, 133, 0.15);
       --border: rgba(148, 163, 184, 0.16);
       --border-hi: rgba(148, 163, 184, 0.3);
       --radius: 16px;
@@ -36,7 +43,7 @@
         radial-gradient(500px 280px at 90% 15%, rgba(129, 140, 248, 0.1), transparent 60%),
         var(--bg);
       color: var(--text);
-      padding: 14px 14px calc(154px + env(safe-area-inset-bottom));
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(158px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
 
@@ -98,9 +105,7 @@
 
     .pill.ready::before { background: var(--ok); }
 
-    .search-row {
-      margin-bottom: 12px;
-    }
+    .search-row { margin-bottom: 12px; }
 
     input[type="search"],
     input[type="text"] {
@@ -209,20 +214,65 @@
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
       font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .tag.sport {
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.13);
+      border-color: rgba(56, 189, 248, 0.32);
+    }
+
+    .tag.book {
+      color: #c4b5fd;
+      background: rgba(129, 140, 248, 0.16);
+      border-color: rgba(129, 140, 248, 0.35);
+      font-weight: 600;
+    }
+
+    .tag.odds {
+      color: #f8fafc;
+      background: rgba(148, 163, 184, 0.16);
+      border-color: rgba(148, 163, 184, 0.34);
+      font-weight: 600;
+    }
+
+    .tag.pin {
+      color: #cbd5e1;
+      background: rgba(71, 85, 105, 0.24);
+      border-color: rgba(100, 116, 139, 0.35);
     }
 
     .tag.ev {
       color: var(--ok);
       background: var(--ok-soft);
-      border-color: rgba(52, 211, 153, 0.32);
+      border-color: rgba(52, 211, 153, 0.35);
       font-weight: 600;
     }
 
     .tag.warn {
       color: var(--warn);
       background: var(--warn-soft);
-      border-color: rgba(251, 191, 36, 0.32);
+      border-color: rgba(251, 191, 36, 0.35);
       font-weight: 600;
+    }
+
+    .tag.age-ok {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.28);
+    }
+
+    .tag.age-warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: rgba(251, 191, 36, 0.32);
+    }
+
+    .tag.age-old {
+      color: var(--bad);
+      background: var(--bad-soft);
+      border-color: rgba(251, 113, 133, 0.32);
     }
 
     .empty {
@@ -251,7 +301,6 @@
 
     .bot-reply.show { display: block; }
 
-    /* Zone fixe en bas : dialogue bot + navigation */
     .bottom-dock {
       position: fixed;
       left: 0;
@@ -466,6 +515,18 @@
       return BOOK_LABELS[book] || book || "";
     }
 
+    function formatSport(sport) {
+      if (!sport) return "";
+      const map = {
+        icehockey_nhl: "NHL",
+        basketball_nba: "NBA",
+        soccer_epl: "Premier League",
+        soccer_france_ligue_one: "Ligue 1",
+        rugby_union_top_14: "Top 14"
+      };
+      return map[sport] || sport.replaceAll("_", " ");
+    }
+
     function normalize(str) {
       return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     }
@@ -488,7 +549,7 @@
         ? item.books.map(b => `${b} ${formatBook(b)}`).join(" ")
         : "";
       const hay = normalize([
-        item.league, item.sport, item.book, formatBook(item.book),
+        item.league, item.sport, formatSport(item.sport), item.book, formatBook(item.book),
         booksStr, item.match, item.market, item.selection
       ].join(" "));
       return terms.some(t => hay.includes(t));
@@ -550,6 +611,13 @@
       if (ageMin < 60) return `maj il y a ${ageMin} min`;
       const h = Math.floor(ageMin / 60);
       return `maj il y a ${h}h`;
+    }
+
+    function ageClass(ageMin) {
+      if (ageMin === null || ageMin === undefined) return "tag";
+      if (ageMin < 20) return "tag age-ok";
+      if (ageMin < 45) return "tag age-warn";
+      return "tag age-old";
     }
 
     function pickBestForBook(book, pricesByBook) {
@@ -628,6 +696,7 @@
             start_time: formatDateTime(snap.commence_time),
             countdown: formatCountdown(snap.commence_time, nowMs),
             raw_commence: snap.commence_time || "",
+            age_min: ageMin,
             age_label: formatAgeLabel(ageMin)
           });
         }
@@ -667,9 +736,9 @@
           <article class="card">
             <div class="title">Bilan CLV</div>
             <div class="tags">
-              <span class="tag">Spots frais : ${esc(clv.count ?? allSpots.length)}</span>
+              <span class="tag sport">Spots frais : ${esc(clv.count ?? allSpots.length)}</span>
               <span class="tag ev">CLV moyen : ${esc(clv.avg_clv ?? "n/d")}</span>
-              <span class="tag">ROI : ${esc(clv.roi ?? "n/d")}</span>
+              <span class="tag book">ROI : ${esc(clv.roi ?? "n/d")}</span>
             </div>
           </article>`;
         return;
@@ -734,6 +803,7 @@
       const cardsHtml = list.map(s => {
         const edgeNum = typeof s.edgePct === "number" ? s.edgePct : null;
         const evClass = edgeNum !== null && edgeNum < 0 ? "tag warn" : "tag ev";
+        const sportLabel = formatSport(s.sport);
         return `
           <article class="card">
             <div class="card-head">
@@ -745,12 +815,12 @@
             </div>
             <div class="pick">${esc(s.selection || s.market || "Sélection")}</div>
             <div class="tags">
-              ${s.sport ? `<span class="tag">${esc(s.sport)}</span>` : ""}
-              ${s.book ? `<span class="tag">${esc(formatBook(s.book))}</span>` : ""}
-              <span class="tag">Cote ${esc(s.odds ?? "-")}</span>
-              ${s.pinOdds ? `<span class="tag">Pin ${esc(s.pinOdds)}</span>` : ""}
+              ${sportLabel ? `<span class="tag sport">${esc(sportLabel)}</span>` : ""}
+              ${s.book ? `<span class="tag book">${esc(formatBook(s.book))}</span>` : ""}
+              <span class="tag odds">Cote ${esc(s.odds ?? "-")}</span>
+              ${s.pinOdds ? `<span class="tag pin">Pin ${esc(s.pinOdds)}</span>` : ""}
               <span class="${evClass}">${esc(s.ev ?? "-")}</span>
-              ${s.age_label ? `<span class="tag">${esc(s.age_label)}</span>` : ""}
+              ${s.age_label ? `<span class="${ageClass(s.age_min)}">${esc(s.age_label)}</span>` : ""}
             </div>
           </article>
         `;
