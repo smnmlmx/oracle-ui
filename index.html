@@ -15,7 +15,7 @@
       --bg: #070a0f;
       --surface: #0e141d;
       --surface-2: #141d29;
-      --nav-bg: rgba(10, 15, 23, 0.92);
+      --nav-bg: rgba(10, 15, 23, 0.94);
       --text: #f3f7fc;
       --muted: #8a99ad;
       --accent: #38bdf8;
@@ -43,7 +43,7 @@
         radial-gradient(500px 280px at 90% 15%, rgba(129, 140, 248, 0.1), transparent 60%),
         var(--bg);
       color: var(--text);
-      padding: calc(14px + env(safe-area-inset-top)) 14px calc(158px + env(safe-area-inset-bottom));
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(198px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
 
@@ -172,26 +172,32 @@
       font-weight: 600;
     }
 
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin-bottom: 12px;
+    .dock-books {
+      display: none;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
     }
 
-    .chip {
-      padding: 7px 12px;
+    .dock-books::-webkit-scrollbar { display: none; }
+    .dock-books.show { display: flex; }
+
+    .dock-chip {
+      flex: 0 0 auto;
+      padding: 6px 11px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       transition: all 0.14s ease;
     }
 
-    .chip.active {
+    .dock-chip.active {
       color: var(--text);
       background: var(--accent-soft);
       border-color: rgba(56, 189, 248, 0.55);
@@ -427,6 +433,8 @@
 
   <div class="bottom-dock">
     <div class="bottom-dock-inner">
+      <div class="dock-books" id="dockBooks" aria-label="Filtre bookmakers"></div>
+
       <form class="chat-form" id="botChatForm">
         <input
           id="botInput"
@@ -512,6 +520,7 @@
     const kpiFresh = document.getElementById("kpiFresh");
     const kpiEdge = document.getElementById("kpiEdge");
     const kpiFreshBtn = document.getElementById("kpiFreshBtn");
+    const dockBooks = document.getElementById("dockBooks");
     const botReply = document.getElementById("botReply");
     const botChatForm = document.getElementById("botChatForm");
     const botInput = document.getElementById("botInput");
@@ -743,6 +752,31 @@
       render();
     }
 
+    function renderDockBooks() {
+      const show = currentView === "spots_book";
+      dockBooks.classList.toggle("show", show);
+      document.body.style.paddingBottom = show
+        ? "calc(234px + env(safe-area-inset-bottom))"
+        : "calc(158px + env(safe-area-inset-bottom))";
+
+      if (!show) {
+        dockBooks.innerHTML = "";
+        return;
+      }
+
+      dockBooks.innerHTML = BOOK_FILTERS.map(bf => {
+        const active = selectedBook === bf.id;
+        return `<button type="button" class="dock-chip ${active ? "active" : ""}" data-book="${bf.id}">${esc(bf.label)}</button>`;
+      }).join("");
+
+      dockBooks.querySelectorAll(".dock-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          selectedBook = chip.dataset.book || "all";
+          render();
+        });
+      });
+    }
+
     function renderKpis(count, list = []) {
       kpiCount.textContent = String(count);
       kpiFresh.textContent = `≤${maxAgeMinutes}m`;
@@ -769,6 +803,8 @@
     }
 
     function render() {
+      renderDockBooks();
+
       const terms = expandQuery(activeSearchQuery);
       const allSpots = Array.isArray(stateData.spots) ? stateData.spots : [];
       const filtered = allSpots.filter(s => matchesSearch(s, terms));
@@ -794,19 +830,9 @@
         return;
       }
 
-      let bookChipsHtml = "";
       let list = filtered.map(s => ({ ...s }));
 
       if (currentView === "spots_book") {
-        bookChipsHtml = `
-          <div class="chips" id="bookChips">
-            ${BOOK_FILTERS.map(bf => {
-              const active = selectedBook === bf.id;
-              return `<button type="button" class="chip ${active ? "active" : ""}" data-book="${bf.id}">${esc(bf.label)}</button>`;
-            }).join("")}
-          </div>
-        `;
-
         if (selectedBook !== "all") {
           list = list
             .map(s => {
@@ -837,8 +863,7 @@
       renderKpis(list.length, list);
 
       if (!list.length) {
-        output.innerHTML = `${bookChipsHtml}${renderEmptyState()}`;
-        bindBookChips();
+        output.innerHTML = renderEmptyState();
         return;
       }
 
@@ -868,17 +893,7 @@
         `;
       }).join("");
 
-      output.innerHTML = `${bookChipsHtml}${cardsHtml}`;
-      bindBookChips();
-    }
-
-    function bindBookChips() {
-      document.querySelectorAll("#bookChips .chip").forEach(chip => {
-        chip.addEventListener("click", () => {
-          selectedBook = chip.dataset.book || "all";
-          render();
-        });
-      });
+      output.innerHTML = cardsHtml;
     }
 
     function switchView(view, label) {
