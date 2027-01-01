@@ -18,6 +18,8 @@
       --accent-soft: rgba(56, 189, 248, 0.14);
       --ok: #34d399;
       --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
       --border: rgba(148, 163, 184, 0.16);
       --border-hi: rgba(148, 163, 184, 0.3);
       --radius: 16px;
@@ -162,6 +164,31 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .chip.active {
+      color: var(--text);
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
     .card {
       background: linear-gradient(180deg, var(--surface-2), var(--surface));
       border: 1px solid var(--border);
@@ -196,6 +223,13 @@
       color: var(--ok);
       background: var(--ok-soft);
       border-color: rgba(52, 211, 153, 0.32);
+      font-weight: 600;
+    }
+
+    .tag.warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: rgba(251, 191, 36, 0.32);
       font-weight: 600;
     }
 
@@ -274,7 +308,7 @@
     </header>
 
     <div class="search-row">
-      <input id="searchInput" type="search" placeholder="Recherche (L1, NBA, Championship...)" />
+      <input id="searchInput" type="search" placeholder="Recherche (L1, NBA, NHL, Winamax...)" />
       <label class="import-btn" for="jsonFile">Importer</label>
       <input id="jsonFile" type="file" accept=".json,application/json" hidden />
     </div>
@@ -324,17 +358,40 @@
       "championship": ["efl championship", "d2 angleterre", "angleterre 2"],
       "nba": ["basketball usa", "basket nba"],
       "nhl": ["hockey", "nhl"],
-      "atp": ["tennis", "atp"]
+      "atp": ["tennis", "atp"],
+      "winamax": ["winamax_fr"],
+      "betclic": ["betclic_fr"],
+      "unibet": ["unibet_fr"],
+      "pmu": ["pmu_fr"]
     };
 
-    const PREFERRED_BOOKS = [
-      "winamax_fr", "betclic_fr", "unibet_fr", "pmu_fr",
-      "pinnacle", "matchbook", "betfair_ex_eu"
+    const PREFERRED_BOOKS = ["winamax_fr", "betclic_fr", "unibet_fr", "pmu_fr"];
+
+    const BOOK_LABELS = {
+      winamax_fr: "Winamax",
+      betclic_fr: "Betclic",
+      unibet_fr: "Unibet",
+      pmu_fr: "PMU",
+      pinnacle: "Pinnacle"
+    };
+
+    const BOOK_FILTERS = [
+      { id: "all", label: "Tous" },
+      { id: "winamax_fr", label: "Winamax" },
+      { id: "betclic_fr", label: "Betclic" },
+      { id: "unibet_fr", label: "Unibet" },
+      { id: "pmu_fr", label: "PMU" }
     ];
+
+    const MIN_ODDS = 1.15;
+    const MAX_ODDS = 20.0;
+    const MIN_SANE_EDGE_PCT = -35.0;
+    const MAX_SANE_EDGE_PCT = 80.0;
 
     let stateData = { spots: [], clv: null };
     let hasLoadedData = false;
     let currentView = "spot_jour";
+    let selectedBook = "all";
 
     const output = document.getElementById("output");
     const searchInput = document.getElementById("searchInput");
@@ -343,6 +400,18 @@
     const kpiCount = document.getElementById("kpiCount");
     const kpiClv = document.getElementById("kpiClv");
     const kpiRoi = document.getElementById("kpiRoi");
+
+    function isSaneOdds(v) {
+      return typeof v === "number" && Number.isFinite(v) && v >= MIN_ODDS && v <= MAX_ODDS;
+    }
+
+    function isSaneEdge(pct) {
+      return typeof pct === "number" && Number.isFinite(pct) && pct >= MIN_SANE_EDGE_PCT && pct <= MAX_SANE_EDGE_PCT;
+    }
+
+    function formatBook(book) {
+      return BOOK_LABELS[book] || book || "";
+    }
 
     function normalize(str) {
       return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -362,8 +431,12 @@
 
     function matchesSearch(item, terms) {
       if (!terms.length) return true;
+      const booksStr = Array.isArray(item.books)
+        ? item.books.map(b => `${b} ${formatBook(b)}`).join(" ")
+        : "";
       const hay = normalize([
-        item.league, item.sport, item.book, item.match, item.market, item.selection
+        item.league, item.sport, item.book, formatBook(item.book),
+        booksStr, item.match, item.market, item.selection
       ].join(" "));
       return terms.some(t => hay.includes(t));
     }
@@ -381,48 +454,77 @@
       return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     }
 
+    function pickBestForBook(book, pricesByBook) {
+      const bookPrices = pricesByBook?.[book];
+      if (!bookPrices || typeof bookPrices !== "object") return null;
+      const pinPrices = pricesByBook?.pinnacle || {};
+
+      let best = null;
+      for (const [sel, odd] of Object.entries(bookPrices)) {
+        if (!isSaneOdds(odd)) continue;
+        const pinOdd = pinPrices[sel];
+        if (!isSaneOdds(pinOdd)) continue;
+
+        const edgePct = (odd / pinOdd - 1) * 100;
+        if (!isSaneEdge(edgePct)) continue;
+
+        if (!best || edgePct > best.edgePct) {
+          best = { sel, odd, pinOdd, edgePct };
+        }
+      }
+      return best;
+    }
+
     function adaptPayload(raw) {
       if (raw && Array.isArray(raw.spots)) {
-        return { spots: raw.spots, clv: raw.clv || null };
+        const cleanSpots = raw.spots.filter(s => {
+          const odd = Number(s.odds);
+          const edge = typeof s.edgePct === "number" ? s.edgePct : null;
+          const oddOk = !Number.isFinite(odd) || (odd >= MIN_ODDS && odd <= MAX_ODDS);
+          const edgeOk = edge === null || isSaneEdge(edge);
+          return oddOk && edgeOk;
+        });
+        return { spots: cleanSpots, clv: raw.clv || null };
       }
 
       if (raw && raw.snapshots && typeof raw.snapshots === "object") {
         const spots = [];
+
         for (const [id, snap] of Object.entries(raw.snapshots)) {
           if (!snap || typeof snap !== "object") continue;
           const prices = snap.prices || {};
-          const bookKeys = Object.keys(prices);
-          const chosenBook =
-            PREFERRED_BOOKS.find(b => prices[b]) ||
-            bookKeys[0] ||
-            "";
+          const books = Object.keys(prices);
 
-          const bookPrices = prices[chosenBook] || {};
-          const entries = Object.entries(bookPrices).filter(([, odd]) => typeof odd === "number");
-          entries.sort((a, b) => b[1] - a[1]);
+          let bestCandidate = null;
+          for (const book of PREFERRED_BOOKS) {
+            const candidate = pickBestForBook(book, prices);
+            if (!candidate) continue;
+            if (!bestCandidate || candidate.edgePct > bestCandidate.edgePct) {
+              bestCandidate = { book, ...candidate };
+            }
+          }
 
-          const [bestSel, bestOdd] = entries[0] || ["Marché", "-"];
-          const pinPrices = prices.pinnacle || {};
-          const pinOdd = typeof pinPrices[bestSel] === "number" ? pinPrices[bestSel] : null;
-          const edge = (typeof bestOdd === "number" && pinOdd)
-            ? `${((bestOdd / pinOdd - 1) * 100 >= 0 ? "+" : "")}${((bestOdd / pinOdd - 1) * 100).toFixed(1)}% vs Pin`
-            : "Snapshot";
+          if (!bestCandidate) continue;
 
           spots.push({
             id,
             match: snap.match || id,
             sport: snap.sport || "",
             league: "",
-            book: chosenBook,
-            selection: bestSel,
-            odds: bestOdd,
-            ev: edge,
+            book: bestCandidate.book,
+            books,
+            pricesByBook: prices,
+            selection: bestCandidate.sel,
+            odds: bestCandidate.odd,
+            pinOdds: bestCandidate.pinOdd,
+            edgePct: bestCandidate.edgePct,
+            ev: `${bestCandidate.edgePct >= 0 ? "+" : ""}${bestCandidate.edgePct.toFixed(1)}% vs Pin`,
             start_time: formatTime(snap.commence_time),
             raw_commence: snap.commence_time || ""
           });
         }
 
-        spots.sort((a, b) => String(a.raw_commence).localeCompare(String(b.raw_commence)));
+        spots.sort((a, b) => b.edgePct - a.edgePct);
         return { spots, clv: raw.clv || null };
       }
 
@@ -460,17 +562,17 @@
 
     function render() {
       const terms = expandQuery(searchInput.value);
-      const spots = Array.isArray(stateData.spots) ? stateData.spots : [];
-      const filtered = spots.filter(s => matchesSearch(s, terms));
-      renderKpis(filtered.length);
+      const allSpots = Array.isArray(stateData.spots) ? stateData.spots : [];
+      const filtered = allSpots.filter(s => matchesSearch(s, terms));
 
       if (currentView === "clv") {
+        renderKpis(filtered.length);
         const clv = stateData.clv || {};
         output.innerHTML = `
           <article class="card">
             <div class="title">Bilan CLV</div>
             <div class="tags">
-              <span class="tag">Matchs / paris suivis : ${esc(clv.count ?? spots.length)}</span>
+              <span class="tag">Spots sains : ${esc(clv.count ?? allSpots.length)}</span>
               <span class="tag ev">CLV moyen : ${esc(clv.avg_clv ?? "n/d")}</span>
               <span class="tag">ROI : ${esc(clv.roi ?? "n/d")}</span>
             </div>
@@ -478,38 +580,93 @@
         return;
       }
 
-      if (!hasLoadedData && !spots.length) {
+      if (!hasLoadedData && !allSpots.length) {
+        renderKpis(0);
         renderPreview();
         return;
       }
 
-      let list = [...filtered];
-      if (currentView === "spot_jour") list = list.slice(0, 1);
-      if (currentView === "imminents") {
+      let bookChipsHtml = "";
+      let list = filtered.map(s => ({ ...s }));
+
+      if (currentView === "spots_book") {
+        bookChipsHtml = `
+          <div class="chips" id="bookChips">
+            ${BOOK_FILTERS.map(bf => {
+              const active = selectedBook === bf.id;
+              return `<button type="button" class="chip ${active ? "active" : ""}" data-book="${bf.id}">${esc(bf.label)}</button>`;
+            }).join("")}
+          </div>
+        `;
+
+        if (selectedBook !== "all") {
+          list = list
+            .map(s => {
+              const best = pickBestForBook(selectedBook, s.pricesByBook);
+              if (!best) return null;
+              return {
+                ...s,
+                book: selectedBook,
+                selection: best.sel,
+                odds: best.odd,
+                pinOdds: best.pinOdd,
+                edgePct: best.edgePct,
+                ev: `${best.edgePct >= 0 ? "+" : ""}${best.edgePct.toFixed(1)}% vs Pin`
+              };
+            })
+            .filter(Boolean)
+            .sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
+        } else {
+          list.sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
+        }
+      } else if (currentView === "spot_jour") {
+        list.sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
+        list = list.slice(0, 1);
+      } else if (currentView === "imminents") {
         list.sort((a, b) => String(a.raw_commence || a.start_time || "").localeCompare(String(b.raw_commence || b.start_time || "")));
       }
 
+      renderKpis(list.length);
+
       if (!list.length) {
-        output.innerHTML = `<div class="empty">Aucun résultat pour ce filtre.</div>`;
+        output.innerHTML = `${bookChipsHtml}<div class="empty">Aucun spot sain pour ce filtre.</div>`;
+        bindBookChips();
         return;
       }
 
-      output.innerHTML = list.map(s => `
-        <article class="card">
-          <div class="card-head">
-            <div class="title">${esc(s.match || "Match")}</div>
-            ${s.start_time ? `<span class="tag">${esc(s.start_time)}</span>` : ""}
-          </div>
-          <div class="pick">${esc(s.selection || s.market || "Sélection")}</div>
-          <div class="tags">
-            ${s.sport ? `<span class="tag">${esc(s.sport)}</span>` : ""}
-            ${s.league ? `<span class="tag">${esc(s.league)}</span>` : ""}
-            ${s.book ? `<span class="tag">${esc(s.book)}</span>` : ""}
-            <span class="tag">Cote ${esc(s.odds ?? "-")}</span>
-            <span class="tag ev">${esc(s.ev ?? "-")}</span>
-          </div>
-        </article>
-      `).join("");
+      const cardsHtml = list.map(s => {
+        const edgeNum = typeof s.edgePct === "number" ? s.edgePct : null;
+        const evClass = edgeNum !== null && edgeNum < 0 ? "tag warn" : "tag ev";
+        return `
+          <article class="card">
+            <div class="card-head">
+              <div class="title">${esc(s.match || "Match")}</div>
+              ${s.start_time ? `<span class="tag">${esc(s.start_time)}</span>` : ""}
+            </div>
+            <div class="pick">${esc(s.selection || s.market || "Sélection")}</div>
+            <div class="tags">
+              ${s.sport ? `<span class="tag">${esc(s.sport)}</span>` : ""}
+              ${s.league ? `<span class="tag">${esc(s.league)}</span>` : ""}
+              ${s.book ? `<span class="tag">${esc(formatBook(s.book))}</span>` : ""}
+              <span class="tag">Cote ${esc(s.odds ?? "-")}</span>
+              ${s.pinOdds ? `<span class="tag">Pin ${esc(s.pinOdds)}</span>` : ""}
+              <span class="${evClass}">${esc(s.ev ?? "-")}</span>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      output.innerHTML = `${bookChipsHtml}${cardsHtml}`;
+      bindBookChips();
+    }
+
+    function bindBookChips() {
+      document.querySelectorAll("#bookChips .chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          selectedBook = chip.dataset.book || "all";
+          render();
+        });
+      });
     }
 
     async function loadRemoteFeed() {
@@ -519,7 +676,7 @@
         const raw = await res.json();
         stateData = adaptPayload(raw);
         hasLoadedData = true;
-        statusPill.textContent = `${stateData.spots.length} matchs`;
+        statusPill.textContent = `${stateData.spots.length} spots`;
         statusPill.classList.add("ready");
         render();
       } catch {
@@ -536,7 +693,7 @@
         const raw = JSON.parse(await file.text());
         stateData = adaptPayload(raw);
         hasLoadedData = true;
-        statusPill.textContent = `${stateData.spots.length} matchs`;
+        statusPill.textContent = `${stateData.spots.length} spots`;
         statusPill.classList.add("ready");
         render();
       } catch {
