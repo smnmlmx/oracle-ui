@@ -1,1 +1,159 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oracle — Mobile</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --card: #14181f;
+      --text: #eef2f6;
+      --muted: #9aa5b4;
+      --accent: #38bdf8;
+      --border: #242b36;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    h1 { font-size: 1.15rem; margin: 0 0 10px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    input, button, label.btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    input[type="search"] { flex: 1; min-width: 180px; }
+    button, label.btn { cursor: pointer; }
+    button.active { border-color: var(--accent); color: var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .empty { color: var(--muted); text-align: center; padding: 24px 8px; }
+  </style>
+</head>
+<body>
+  <h1>Oracle</h1>
+
+  <div class="row">
+    <label class="btn" for="jsonFile">Charger bot_state_fr.json</label>
+    <input id="jsonFile" type="file" accept=".json,application/json" hidden />
+    <input id="searchInput" type="search" placeholder="Recherche (Ligue 1, NBA, Championship...)" />
+  </div>
+
+  <div class="row" id="shortcuts">
+    <button data-view="spot_jour" class="active">Spot du jour</button>
+    <button data-view="spots_book">Spots book / sport</button>
+    <button data-view="imminents">Matchs imminents</button>
+    <button data-view="clv">Mon bilan CLV</button>
+  </div>
+
+  <div id="output"><div class="empty">Charge ton fichier <code>bot_state_fr.json</code> pour filtrer localement.</div></div>
+
+  <script>
+    const ALIASES = {
+      "l1": ["ligue 1", "ligue1", "france"],
+      "championship": ["efl championship", "d2 angleterre", "angleterre 2"],
+      "nba": ["basketball usa", "basket nba"],
+      "nhl": ["hockey", "nhl"],
+      "atp": ["tennis", "atp"]
+    };
+
+    let stateData = { spots: [], clv: null };
+    let currentView = "spot_jour";
+
+    const output = document.getElementById("output");
+    const searchInput = document.getElementById("searchInput");
+
+    function normalize(str) {
+      return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function expandQuery(q) {
+      const n = normalize(q).trim();
+      if (!n) return [];
+      const terms = [n];
+      for (const [key, list] of Object.entries(ALIASES)) {
+        if (n.includes(key) || list.some(a => n.includes(a))) {
+          terms.push(key, ...list);
+        }
+      }
+      return terms;
+    }
+
+    function matchesSearch(item, terms) {
+      if (!terms.length) return true;
+      const hay = normalize([
+        item.league, item.sport, item.book, item.match, item.market, item.selection
+      ].join(" "));
+      return terms.some(t => hay.includes(t));
+    }
+
+    function render() {
+      const terms = expandQuery(searchInput.value);
+      const spots = Array.isArray(stateData.spots) ? stateData.spots : [];
+
+      if (currentView === "clv") {
+        const clv = stateData.clv || {};
+        output.innerHTML = `
+          <div class="card">
+            <strong>Bilan CLV</strong>
+            <div class="meta">Paris suivis : ${clv.count ?? spots.length} · CLV moyen : ${clv.avg_clv ?? "n/d"} · ROI : ${clv.roi ?? "n/d"}</div>
+          </div>`;
+        return;
+      }
+
+      let list = spots.filter(s => matchesSearch(s, terms));
+      if (currentView === "spot_jour") list = list.slice(0, 1);
+      if (currentView === "imminents") {
+        list = [...list].sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
+      }
+
+      if (!list.length) {
+        output.innerHTML = `<div class="empty">Aucun résultat pour ce filtre.</div>`;
+        return;
+      }
+
+      output.innerHTML = list.map(s => `
+        <div class="card">
+          <div><strong>${s.match || "Match"}</strong> — ${s.selection || s.market || ""}</div>
+          <div class="meta">${s.sport || ""} · ${s.league || ""} · ${s.book || ""} · Cote ${s.odds ?? "-"} · EV ${s.ev ?? "-"}</div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("jsonFile").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      stateData = JSON.parse(text);
+      render();
+    });
+
+    searchInput.addEventListener("input", render);
+
+    document.querySelectorAll("#shortcuts button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#shortcuts button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentView = btn.dataset.view;
+        render();
+      });
+    });
+  </script>
+</body>
+</html>
