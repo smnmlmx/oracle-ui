@@ -139,6 +139,22 @@
       padding: 10px 12px;
     }
 
+    .kpi.action {
+      appearance: none;
+      -webkit-appearance: none;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .kpi.action:hover,
+    .kpi.action:active {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
     .kpi-k {
       font-size: 0.7rem;
       text-transform: uppercase;
@@ -151,6 +167,13 @@
       font-size: 1.05rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-hint {
+      margin-top: 2px;
+      font-size: 0.68rem;
+      color: var(--accent);
+      font-weight: 600;
     }
 
     .chips {
@@ -394,13 +417,14 @@
         <div class="kpi-k">Spots</div>
         <div class="kpi-v" id="kpiCount">0</div>
       </div>
-      <div class="kpi">
+      <button type="button" class="kpi action" id="kpiFreshBtn" title="Changer le seuil de fraîcheur">
         <div class="kpi-k">Fraîcheur</div>
-        <div class="kpi-v" id="kpiFresh">≤30m</div>
-      </div>
+        <div class="kpi-v" id="kpiFresh">≤120m</div>
+        <div class="kpi-hint">clic: 240m</div>
+      </button>
       <div class="kpi">
-        <div class="kpi-k">CLV moy.</div>
-        <div class="kpi-v" id="kpiClv">n/d</div>
+        <div class="kpi-k">Top edge</div>
+        <div class="kpi-v" id="kpiEdge">n/d</div>
       </div>
     </section>
 
@@ -475,11 +499,12 @@
       { id: "pmu_fr", label: "PMU" }
     ];
 
+    const AGE_PRESETS = [120, 240, 30];
     const MIN_ODDS = 1.15;
     const MAX_ODDS = 20.0;
     const MIN_SANE_EDGE_PCT = -35.0;
     const MAX_SANE_EDGE_PCT = 80.0;
-    let maxAgeMinutes = 30;
+    let maxAgeMinutes = 120;
 
     let rawFeedCache = null;
     let stateData = { spots: [], clv: null };
@@ -493,7 +518,8 @@
     const viewLabel = document.getElementById("viewLabel");
     const kpiCount = document.getElementById("kpiCount");
     const kpiFresh = document.getElementById("kpiFresh");
-    const kpiClv = document.getElementById("kpiClv");
+    const kpiEdge = document.getElementById("kpiEdge");
+    const kpiFreshBtn = document.getElementById("kpiFreshBtn");
     const botReply = document.getElementById("botReply");
     const botChatForm = document.getElementById("botChatForm");
     const botInput = document.getElementById("botInput");
@@ -708,18 +734,44 @@
       return { spots: [], clv: null };
     }
 
-    function renderKpis(count) {
-      const clv = stateData.clv || {};
+    function syncFreshHint() {
+      const idx = AGE_PRESETS.indexOf(maxAgeMinutes);
+      const next = idx === -1 ? 240 : AGE_PRESETS[(idx + 1) % AGE_PRESETS.length];
+      const hintEl = kpiFreshBtn?.querySelector(".kpi-hint");
+      if (hintEl) hintEl.textContent = `clic: ${next}m`;
+    }
+
+    function applyFreshness(minutes) {
+      maxAgeMinutes = Math.max(1, Math.min(1440, Number(minutes)));
+      if (rawFeedCache) {
+        stateData = adaptPayload(rawFeedCache);
+        statusPill.textContent = `${stateData.spots.length} spots`;
+      }
+      syncFreshHint();
+      render();
+    }
+
+    function renderKpis(count, list = []) {
       kpiCount.textContent = String(count);
       kpiFresh.textContent = `≤${maxAgeMinutes}m`;
-      kpiClv.textContent = clv.avg_clv ?? "n/d";
+
+      const edges = list
+        .map(s => (typeof s.edgePct === "number" && Number.isFinite(s.edgePct) ? s.edgePct : null))
+        .filter(v => v !== null);
+
+      if (!edges.length) {
+        kpiEdge.textContent = "n/d";
+        return;
+      }
+      const best = Math.max(...edges);
+      kpiEdge.textContent = `${best >= 0 ? "+" : ""}${best.toFixed(1)}%`;
     }
 
     function renderEmptyState() {
-      output.innerHTML = `
+      return `
         <div class="empty">
           Aucun spot frais (≤ ${maxAgeMinutes} min) trouvé dans <code>feed.json</code>.<br/>
-          Tape <code>/fraicheur 120</code> en bas pour élargir ou <code>/refresh</code> pour recharger.
+          Clique sur <strong>Fraîcheur</strong> en haut ou tape <code>/fraicheur 240</code> en bas.
         </div>
       `;
     }
@@ -730,7 +782,7 @@
       const filtered = allSpots.filter(s => matchesSearch(s, terms));
 
       if (currentView === "clv") {
-        renderKpis(filtered.length);
+        renderKpis(filtered.length, filtered);
         const clv = stateData.clv || {};
         output.innerHTML = `
           <article class="card">
@@ -745,7 +797,7 @@
       }
 
       if (!hasLoadedData && !allSpots.length) {
-        renderKpis(0);
+        renderKpis(0, []);
         output.innerHTML = `<div class="empty">Chargement de <code>feed.json</code>…</div>`;
         return;
       }
@@ -790,12 +842,10 @@
         list.sort((a, b) => String(a.raw_commence || a.start_time || "").localeCompare(String(b.raw_commence || b.start_time || "")));
       }
 
-      renderKpis(list.length);
+      renderKpis(list.length, list);
 
       if (!list.length) {
-        output.innerHTML = bookChipsHtml;
-        renderEmptyState();
-        output.innerHTML = `${bookChipsHtml}${output.innerHTML}`;
+        output.innerHTML = `${bookChipsHtml}${renderEmptyState()}`;
         bindBookChips();
         return;
       }
@@ -865,6 +915,13 @@
       }
     }
 
+    kpiFreshBtn?.addEventListener("click", () => {
+      const idx = AGE_PRESETS.indexOf(maxAgeMinutes);
+      const next = idx === -1 ? 240 : AGE_PRESETS[(idx + 1) % AGE_PRESETS.length];
+      applyFreshness(next);
+      setBotReply(`Fraîcheur réglée sur ≤ ${maxAgeMinutes} min (${stateData.spots.length} spots).`);
+    });
+
     botChatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const rawText = botInput.value.trim();
@@ -882,12 +939,7 @@
 
       const ageMatch = lower.match(/^\/fraicheur\s+(\d+)$/);
       if (ageMatch) {
-        maxAgeMinutes = Math.max(1, Math.min(1440, Number(ageMatch[1])));
-        if (rawFeedCache) {
-          stateData = adaptPayload(rawFeedCache);
-          statusPill.textContent = `${stateData.spots.length} spots`;
-        }
-        render();
+        applyFreshness(Number(ageMatch[1]));
         setBotReply(`Fraîcheur réglée sur ≤ ${maxAgeMinutes} min (${stateData.spots.length} spots).`);
         return;
       }
@@ -946,6 +998,7 @@
       render();
     }, 60000);
 
+    syncFreshHint();
     loadRemoteFeed();
   </script>
 </body>
