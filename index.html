@@ -1,68 +1,360 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Oracle — Mobile</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070a0f" />
+  <title>Oracle</title>
   <style>
     :root {
-      --bg: #0b0d10;
-      --card: #14181f;
-      --text: #eef2f6;
-      --muted: #9aa5b4;
+      --bg: #070a0f;
+      --surface: #0e141d;
+      --surface-2: #141d29;
+      --nav-bg: rgba(10, 15, 23, 0.88);
+      --text: #f3f7fc;
+      --muted: #8a99ad;
       --accent: #38bdf8;
-      --border: #242b36;
+      --accent-2: #818cf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hi: rgba(148, 163, 184, 0.3);
+      --radius: 16px;
     }
-    * { box-sizing: border-box; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
+      min-height: 100dvh;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(760px 360px at 50% -90px, rgba(56, 189, 248, 0.18), transparent 65%),
+        radial-gradient(500px 280px at 90% 15%, rgba(129, 140, 248, 0.1), transparent 60%),
+        var(--bg);
       color: var(--text);
-      padding: 14px;
+      padding: 14px 14px calc(92px + env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
     }
-    h1 { font-size: 1.15rem; margin: 0 0 10px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    input, button, label.btn {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.95rem;
+
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
     }
-    input[type="search"] { flex: 1; min-width: 180px; }
-    button, label.btn { cursor: pointer; }
-    button.active { border-color: var(--accent); color: var(--accent); }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
       border-radius: 12px;
-      padding: 12px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1rem;
+      color: #061018;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.25);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .sub {
+      margin: 1px 0 0;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .pill.ready {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .pill.ready::before { background: var(--ok); }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    input[type="search"] {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    input[type="search"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    label.import-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-hi);
+      background: linear-gradient(180deg, #1b2638, #111927);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .kpi-k {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .kpi-v {
+      margin-top: 3px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--surface-2), var(--surface));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
       margin-bottom: 10px;
     }
-    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
-    .empty { color: var(--muted); text-align: center; padding: 24px 8px; }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .pick {
+      margin-top: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .tag {
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag.ev {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: rgba(52, 211, 153, 0.32);
+      font-weight: 600;
+    }
+
+    .preview-card {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .empty {
+      background: var(--surface);
+      border: 1px dashed var(--border-hi);
+      border-radius: var(--radius);
+      text-align: center;
+      color: var(--muted);
+      padding: 22px 16px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+
+    /* Barre de navigation fixe en bas */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    }
+
+    .bottom-nav-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 4px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .nav-btn span.ico {
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
   </style>
 </head>
 <body>
-  <h1>Oracle</h1>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">Ω</div>
+        <div>
+          <h1>Oracle</h1>
+          <p class="sub" id="viewLabel">Spot du jour</p>
+        </div>
+      </div>
+      <div id="statusPill" class="pill">En attente JSON</div>
+    </header>
 
-  <div class="row">
-    <label class="btn" for="jsonFile">Charger bot_state_fr.json</label>
-    <input id="jsonFile" type="file" accept=".json,application/json" hidden />
-    <input id="searchInput" type="search" placeholder="Recherche (Ligue 1, NBA, Championship...)" />
+    <div class="search-row">
+      <input id="searchInput" type="search" placeholder="Recherche (L1, NBA, Championship...)" />
+      <label class="import-btn" for="jsonFile">Importer</label>
+      <input id="jsonFile" type="file" accept=".json,application/json" hidden />
+    </div>
+
+    <section class="kpis">
+      <div class="kpi">
+        <div class="kpi-k">Spots</div>
+        <div class="kpi-v" id="kpiCount">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-k">CLV moy.</div>
+        <div class="kpi-v" id="kpiClv">n/d</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-k">ROI</div>
+        <div class="kpi-v" id="kpiRoi">n/d</div>
+      </div>
+    </section>
+
+    <main id="output"></main>
   </div>
 
-  <div class="row" id="shortcuts">
-    <button data-view="spot_jour" class="active">Spot du jour</button>
-    <button data-view="spots_book">Spots book / sport</button>
-    <button data-view="imminents">Matchs imminents</button>
-    <button data-view="clv">Mon bilan CLV</button>
-  </div>
-
-  <div id="output"><div class="empty">Charge ton fichier <code>bot_state_fr.json</code> pour filtrer localement.</div></div>
+  <nav class="bottom-nav" id="shortcuts" aria-label="Navigation Oracle">
+    <div class="bottom-nav-inner">
+      <button class="nav-btn active" data-view="spot_jour" data-label="Spot du jour">
+        <span class="ico">✦</span>
+        <span>Spot</span>
+      </button>
+      <button class="nav-btn" data-view="spots_book" data-label="Spots book / sport">
+        <span class="ico">◈</span>
+        <span>Books</span>
+      </button>
+      <button class="nav-btn" data-view="imminents" data-label="Matchs imminents">
+        <span class="ico">◷</span>
+        <span>Imminents</span>
+      </button>
+      <button class="nav-btn" data-view="clv" data-label="Mon bilan CLV">
+        <span class="ico">↗</span>
+        <span>CLV</span>
+      </button>
+    </div>
+  </nav>
 
   <script>
     const ALIASES = {
@@ -74,10 +366,16 @@
     };
 
     let stateData = { spots: [], clv: null };
+    let hasLoadedFile = false;
     let currentView = "spot_jour";
 
     const output = document.getElementById("output");
     const searchInput = document.getElementById("searchInput");
+    const statusPill = document.getElementById("statusPill");
+    const viewLabel = document.getElementById("viewLabel");
+    const kpiCount = document.getElementById("kpiCount");
+    const kpiClv = document.getElementById("kpiClv");
+    const kpiRoi = document.getElementById("kpiRoi");
 
     function normalize(str) {
       return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -103,24 +401,70 @@
       return terms.some(t => hay.includes(t));
     }
 
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function renderKpis(count) {
+      const clv = stateData.clv || {};
+      kpiCount.textContent = String(count);
+      kpiClv.textContent = clv.avg_clv ?? "n/d";
+      kpiRoi.textContent = clv.roi ?? "n/d";
+    }
+
+    function renderPreview() {
+      output.innerHTML = `
+        <div class="empty">
+          Appuie sur <strong>Importer</strong> pour charger <code>bot_state_fr.json</code> en local.
+        </div>
+        <article class="card preview-card">
+          <div class="card-head">
+            <div class="title">Aperçu — Arsenal vs Brighton</div>
+            <span class="tag">20:45</span>
+          </div>
+          <div class="pick">Arsenal -0.5 AH</div>
+          <div class="tags">
+            <span class="tag">Football</span>
+            <span class="tag">Premier League</span>
+            <span class="tag">Pinnacle</span>
+            <span class="tag">Cote 1.94</span>
+            <span class="tag ev">EV +4.2%</span>
+          </div>
+        </article>
+      `;
+    }
+
     function render() {
       const terms = expandQuery(searchInput.value);
       const spots = Array.isArray(stateData.spots) ? stateData.spots : [];
+      const filtered = spots.filter(s => matchesSearch(s, terms));
+      renderKpis(filtered.length);
 
       if (currentView === "clv") {
         const clv = stateData.clv || {};
         output.innerHTML = `
-          <div class="card">
-            <strong>Bilan CLV</strong>
-            <div class="meta">Paris suivis : ${clv.count ?? spots.length} · CLV moyen : ${clv.avg_clv ?? "n/d"} · ROI : ${clv.roi ?? "n/d"}</div>
-          </div>`;
+          <article class="card">
+            <div class="title">Bilan CLV</div>
+            <div class="tags">
+              <span class="tag">Paris suivis : ${esc(clv.count ?? spots.length)}</span>
+              <span class="tag ev">CLV moyen : ${esc(clv.avg_clv ?? "n/d")}</span>
+              <span class="tag">ROI : ${esc(clv.roi ?? "n/d")}</span>
+            </div>
+          </article>`;
         return;
       }
 
-      let list = spots.filter(s => matchesSearch(s, terms));
+      if (!hasLoadedFile && !spots.length) {
+        renderPreview();
+        return;
+      }
+
+      let list = [...filtered];
       if (currentView === "spot_jour") list = list.slice(0, 1);
       if (currentView === "imminents") {
-        list = [...list].sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
+        list.sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
       }
 
       if (!list.length) {
@@ -129,31 +473,51 @@
       }
 
       output.innerHTML = list.map(s => `
-        <div class="card">
-          <div><strong>${s.match || "Match"}</strong> — ${s.selection || s.market || ""}</div>
-          <div class="meta">${s.sport || ""} · ${s.league || ""} · ${s.book || ""} · Cote ${s.odds ?? "-"} · EV ${s.ev ?? "-"}</div>
-        </div>
+        <article class="card">
+          <div class="card-head">
+            <div class="title">${esc(s.match || "Match")}</div>
+            ${s.start_time ? `<span class="tag">${esc(s.start_time)}</span>` : ""}
+          </div>
+          <div class="pick">${esc(s.selection || s.market || "Sélection")}</div>
+          <div class="tags">
+            ${s.sport ? `<span class="tag">${esc(s.sport)}</span>` : ""}
+            ${s.league ? `<span class="tag">${esc(s.league)}</span>` : ""}
+            ${s.book ? `<span class="tag">${esc(s.book)}</span>` : ""}
+            <span class="tag">Cote ${esc(s.odds ?? "-")}</span>
+            <span class="tag ev">EV ${esc(s.ev ?? "-")}</span>
+          </div>
+        </article>
       `).join("");
     }
 
     document.getElementById("jsonFile").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const text = await file.text();
-      stateData = JSON.parse(text);
-      render();
+      try {
+        stateData = JSON.parse(await file.text());
+        hasLoadedFile = true;
+        const count = Array.isArray(stateData.spots) ? stateData.spots.length : 0;
+        statusPill.textContent = `${count} spots`;
+        statusPill.classList.add("ready");
+        render();
+      } catch {
+        output.innerHTML = `<div class="empty">JSON invalide : vérifie <code>bot_state_fr.json</code>.</div>`;
+      }
     });
 
     searchInput.addEventListener("input", render);
 
-    document.querySelectorAll("#shortcuts button").forEach(btn => {
+    document.querySelectorAll("#shortcuts .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("#shortcuts button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("#shortcuts .nav-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentView = btn.dataset.view;
+        viewLabel.textContent = btn.dataset.label;
         render();
       });
     });
+
+    render();
   </script>
 </body>
 </html>
