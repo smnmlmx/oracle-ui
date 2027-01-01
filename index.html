@@ -258,6 +258,13 @@
       text-decoration: none;
     }
 
+    .tag.stake {
+      color: #f8fafc;
+      background: rgba(148, 163, 184, 0.16);
+      border-color: rgba(226, 232, 240, 0.35);
+      font-weight: 700;
+    }
+
     .tag.go-book {
       color: #061018;
       background: var(--accent);
@@ -284,14 +291,6 @@
       background: rgba(168, 85, 247, 0.16);
       border-color: rgba(192, 132, 252, 0.38);
       font-weight: 700;
-    }
-
-    .tag.book.book-active {
-      color: #04131a;
-      background: var(--flash);
-      border-color: #a5f3fc;
-      box-shadow: 0 0 14px rgba(0, 229, 255, 0.38);
-      font-weight: 800;
     }
 
     .tag.odds {
@@ -593,9 +592,16 @@
       return BOOK_URLS[spot?.book] || "";
     }
 
-    function bookTagClass(book) {
-      const isSelected = currentView === "spots_book" && selectedBook && selectedBook === book;
-      return isSelected ? "tag book book-active" : "tag book";
+    function computeStakeUnits(odds, edgePct) {
+      if (typeof edgePct !== "number" || !Number.isFinite(edgePct) || edgePct <= 0) return "0U";
+      const o = Number(odds);
+      if (!Number.isFinite(o) || o <= 1) return "0.1U";
+      // Kelly fractionné très prudent (0.15x), borné entre 0.1U et 1U
+      const edge = edgePct / 100;
+      const pEst = Math.min(0.95, Math.max(0.01, (1 + edge) / o));
+      const fullKelly = (pEst * o - 1) / (o - 1);
+      const frac = Math.max(0.1, Math.min(1, Math.round((fullKelly * 0.15 * 4) * 25) / 100));
+      return `${frac.toFixed(2).replace(/\.00$/, "")}U`;
     }
 
     function formatSport(sport) {
@@ -935,6 +941,7 @@
         const sportLabel = formatSport(s.sport);
         const bookUrl = getBookUrl(s);
         const safeUrl = bookUrl ? esc(bookUrl) : "";
+        const stakeLabel = s.stake || computeStakeUnits(s.odds, edgeNum);
         return `
           <article class="card ${safeUrl ? "clickable" : ""}" ${safeUrl ? `data-url="${safeUrl}"` : ""}>
             <div class="card-head">
@@ -947,10 +954,10 @@
             <div class="pick">${esc(s.selection || s.market || "Sélection")}</div>
             <div class="tags">
               ${sportLabel ? `<span class="tag sport">${esc(sportLabel)}</span>` : ""}
-              ${s.book ? `<span class="${bookTagClass(s.book)}">${esc(formatBook(s.book))}</span>` : ""}
               <span class="tag odds">Cote ${esc(s.odds ?? "-")}</span>
               ${s.pinOdds ? `<span class="tag pin">Pin ${esc(s.pinOdds)}</span>` : ""}
               <span class="${evClass}">${esc(s.ev ?? "-")}</span>
+              <span class="tag stake">Mise ${esc(stakeLabel)}</span>
               ${s.age_label ? `<span class="${ageClass(s.age_min)}">${esc(s.age_label)}</span>` : ""}
               ${safeUrl ? `<a class="tag go-book" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(formatBook(s.book) || "book")} ↗</a>` : ""}
             </div>
