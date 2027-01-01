@@ -105,9 +105,6 @@
 
     .pill.ready::before { background: var(--ok); }
 
-    .search-row { margin-bottom: 12px; }
-
-    input[type="search"],
     input[type="text"] {
       width: 100%;
       padding: 11px 14px;
@@ -119,7 +116,6 @@
       outline: none;
     }
 
-    input[type="search"]:focus,
     input[type="text"]:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
@@ -408,10 +404,6 @@
       <div id="statusPill" class="pill">Chargement…</div>
     </header>
 
-    <div class="search-row">
-      <input id="searchInput" type="search" placeholder="Recherche (L1, NBA, NHL, Winamax...)" />
-    </div>
-
     <section class="kpis">
       <div class="kpi">
         <div class="kpi-k">Spots</div>
@@ -505,6 +497,7 @@
     const MIN_SANE_EDGE_PCT = -35.0;
     const MAX_SANE_EDGE_PCT = 80.0;
     let maxAgeMinutes = 120;
+    let activeSearchQuery = "";
 
     let rawFeedCache = null;
     let stateData = { spots: [], clv: null };
@@ -513,7 +506,6 @@
     let selectedBook = "all";
 
     const output = document.getElementById("output");
-    const searchInput = document.getElementById("searchInput");
     const statusPill = document.getElementById("statusPill");
     const viewLabel = document.getElementById("viewLabel");
     const kpiCount = document.getElementById("kpiCount");
@@ -777,7 +769,7 @@
     }
 
     function render() {
-      const terms = expandQuery(searchInput.value);
+      const terms = expandQuery(activeSearchQuery);
       const allSpots = Array.isArray(stateData.spots) ? stateData.spots : [];
       const filtered = allSpots.filter(s => matchesSearch(s, terms));
 
@@ -944,9 +936,17 @@
         return;
       }
 
-      if (lower === "/top" || lower === "spot") {
+      if (lower === "/reset" || lower === "/clear") {
+        activeSearchQuery = "";
         selectedBook = "all";
-        searchInput.value = "";
+        render();
+        setBotReply("Filtres réinitialisés.");
+        return;
+      }
+
+      if (lower === "/top" || lower === "spot") {
+        activeSearchQuery = "";
+        selectedBook = "all";
         switchView("spot_jour", "Spot du jour");
         setBotReply("Affichage du meilleur spot sain.");
         return;
@@ -977,13 +977,11 @@
         return;
       }
 
-      searchInput.value = rawText;
+      activeSearchQuery = rawText;
       render();
       const count = stateData.spots.filter(s => matchesSearch(s, expandQuery(rawText))).length;
-      setBotReply(`Filtre "${rawText}" : ${count} spot(s). Commandes : /top, /winamax, /betclic, /unibet, /imminents, /fraicheur 15, /refresh.`);
+      setBotReply(`Filtre "${rawText}" : ${count} spot(s). (/reset pour effacer)`);
     });
-
-    searchInput.addEventListener("input", render);
 
     document.querySelectorAll("#shortcuts .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
