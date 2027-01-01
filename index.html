@@ -216,6 +216,16 @@
       margin-bottom: 10px;
     }
 
+    .card.clickable {
+      cursor: pointer;
+      transition: border-color 0.14s ease, transform 0.12s ease;
+    }
+
+    .card.clickable:active {
+      border-color: var(--accent);
+      transform: scale(0.99);
+    }
+
     .card-head {
       display: flex;
       justify-content: space-between;
@@ -245,6 +255,14 @@
       border: 1px solid var(--border);
       font-variant-numeric: tabular-nums;
       font-weight: 500;
+      text-decoration: none;
+    }
+
+    .tag.go-book {
+      color: #061018;
+      background: var(--accent);
+      border-color: rgba(56, 189, 248, 0.7);
+      font-weight: 700;
     }
 
     .tag.time {
@@ -512,6 +530,13 @@
       pinnacle: "Pinnacle"
     };
 
+    const BOOK_URLS = {
+      winamax_fr: "https://www.winamax.fr/paris-sportifs",
+      betclic_fr: "https://www.betclic.fr/",
+      unibet_fr: "https://www.unibet.fr/sport",
+      pmu_fr: "https://paris-sportifs.pmu.fr/"
+    };
+
     const BOOK_FILTERS = [
       { id: "winamax_fr", label: "Winamax" },
       { id: "betclic_fr", label: "Betclic" },
@@ -560,6 +585,12 @@
 
     function formatBook(book) {
       return BOOK_LABELS[book] || book || "";
+    }
+
+    function getBookUrl(spot) {
+      const raw = spot?.url || spot?.book_url || spot?.deep_link || "";
+      if (typeof raw === "string" && /^https?:\/\//i.test(raw)) return raw;
+      return BOOK_URLS[spot?.book] || "";
     }
 
     function bookTagClass(book) {
@@ -740,6 +771,7 @@
             book: bestCandidate.book,
             books,
             pricesByBook: prices,
+            url: snap.url || snap.book_url || snap.deep_link || "",
             selection: bestCandidate.sel,
             odds: bestCandidate.odd,
             pinOdds: bestCandidate.pinOdd,
@@ -901,8 +933,10 @@
         const edgeNum = typeof s.edgePct === "number" ? s.edgePct : null;
         const evClass = edgeNum !== null && edgeNum < 0 ? "tag warn" : "tag ev";
         const sportLabel = formatSport(s.sport);
+        const bookUrl = getBookUrl(s);
+        const safeUrl = bookUrl ? esc(bookUrl) : "";
         return `
-          <article class="card">
+          <article class="card ${safeUrl ? "clickable" : ""}" ${safeUrl ? `data-url="${safeUrl}"` : ""}>
             <div class="card-head">
               <div class="title">${esc(s.match || "Match")}</div>
               <div class="time-stack">
@@ -918,6 +952,7 @@
               ${s.pinOdds ? `<span class="tag pin">Pin ${esc(s.pinOdds)}</span>` : ""}
               <span class="${evClass}">${esc(s.ev ?? "-")}</span>
               ${s.age_label ? `<span class="${ageClass(s.age_min)}">${esc(s.age_label)}</span>` : ""}
+              ${safeUrl ? `<a class="tag go-book" href="${safeUrl}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(formatBook(s.book) || "book")} ↗</a>` : ""}
             </div>
           </article>
         `;
@@ -925,6 +960,14 @@
 
       output.innerHTML = cardsHtml;
     }
+
+    output.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const card = e.target.closest(".card[data-url]");
+      if (!card) return;
+      const url = card.dataset.url;
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    });
 
     function switchView(view, label) {
       document.querySelectorAll("#shortcuts .nav-btn").forEach(b => {
@@ -1043,10 +1086,7 @@
     });
 
     setInterval(() => {
-      if (!rawFeedCache) return;
-      stateData = adaptPayload(rawFeedCache);
-      statusPill.textContent = `${stateData.spots.length} spots`;
-      render();
+      loadRemoteFeed();
     }, 60000);
 
     if ("serviceWorker" in navigator) {
