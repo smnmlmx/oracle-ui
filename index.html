@@ -43,7 +43,7 @@
         radial-gradient(500px 280px at 90% 15%, rgba(129, 140, 248, 0.1), transparent 60%),
         var(--bg);
       color: var(--text);
-      padding: calc(14px + env(safe-area-inset-top)) 14px calc(198px + env(safe-area-inset-bottom));
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(158px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
 
@@ -185,23 +185,52 @@
 
     .dock-chip {
       flex: 0 0 auto;
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
-      font-size: 0.75rem;
-      font-weight: 600;
+      font-size: 0.76rem;
+      font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.14s ease;
     }
 
-    .dock-chip.active {
-      color: var(--text);
-      background: var(--accent-soft);
-      border-color: rgba(56, 189, 248, 0.55);
+    .dock-chip.book-winamax_fr {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.12);
+      border-color: rgba(244, 63, 94, 0.34);
     }
+
+    .dock-chip.book-betclic_fr {
+      color: #fca5a5;
+      background: rgba(220, 38, 38, 0.14);
+      border-color: rgba(220, 38, 38, 0.36);
+    }
+
+    .dock-chip.book-unibet_fr {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.13);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .dock-chip.book-pmu_fr {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .dock-chip.active {
+      color: #061018;
+      border-color: transparent;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .dock-chip.book-winamax_fr.active { background: #fb7185; }
+    .dock-chip.book-betclic_fr.active { background: #f87171; }
+    .dock-chip.book-unibet_fr.active { background: #34d399; }
+    .dock-chip.book-pmu_fr.active { background: #fbbf24; }
 
     .card {
       background: linear-gradient(180deg, var(--surface-2), var(--surface));
@@ -253,6 +282,34 @@
       background: rgba(129, 140, 248, 0.16);
       border-color: rgba(129, 140, 248, 0.35);
       font-weight: 600;
+    }
+
+    .tag.book-winamax_fr {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.42);
+      font-weight: 700;
+    }
+
+    .tag.book-betclic_fr {
+      color: #fca5a5;
+      background: rgba(220, 38, 38, 0.18);
+      border-color: rgba(220, 38, 38, 0.44);
+      font-weight: 700;
+    }
+
+    .tag.book-unibet_fr {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.17);
+      border-color: rgba(16, 185, 129, 0.42);
+      font-weight: 700;
+    }
+
+    .tag.book-pmu_fr {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.44);
+      font-weight: 700;
     }
 
     .tag.odds {
@@ -492,7 +549,6 @@
     };
 
     const BOOK_FILTERS = [
-      { id: "all", label: "Tous" },
       { id: "winamax_fr", label: "Winamax" },
       { id: "betclic_fr", label: "Betclic" },
       { id: "unibet_fr", label: "Unibet" },
@@ -511,7 +567,7 @@
     let stateData = { spots: [], clv: null };
     let hasLoadedData = false;
     let currentView = "spot_jour";
-    let selectedBook = "all";
+    let selectedBook = null;
 
     const output = document.getElementById("output");
     const statusPill = document.getElementById("statusPill");
@@ -540,6 +596,11 @@
 
     function formatBook(book) {
       return BOOK_LABELS[book] || book || "";
+    }
+
+    function bookTagClass(book) {
+      const known = ["winamax_fr", "betclic_fr", "unibet_fr", "pmu_fr"];
+      return known.includes(book) ? `tag book book-${book}` : "tag book";
     }
 
     function formatSport(sport) {
@@ -766,12 +827,13 @@
 
       dockBooks.innerHTML = BOOK_FILTERS.map(bf => {
         const active = selectedBook === bf.id;
-        return `<button type="button" class="dock-chip ${active ? "active" : ""}" data-book="${bf.id}">${esc(bf.label)}</button>`;
+        return `<button type="button" class="dock-chip book-${bf.id} ${active ? "active" : ""}" data-book="${bf.id}">${esc(bf.label)}</button>`;
       }).join("");
 
       dockBooks.querySelectorAll(".dock-chip").forEach(chip => {
         chip.addEventListener("click", () => {
-          selectedBook = chip.dataset.book || "all";
+          const nextBook = chip.dataset.book || null;
+          selectedBook = selectedBook === nextBook ? null : nextBook;
           render();
         });
       });
@@ -793,11 +855,10 @@
       kpiEdge.textContent = `${best >= 0 ? "+" : ""}${best.toFixed(1)}%`;
     }
 
-    function renderEmptyState() {
+    function renderEmptyState(msg) {
       return `
         <div class="empty">
-          Aucun spot frais (≤ ${maxAgeMinutes} min) trouvé dans <code>feed.json</code>.<br/>
-          Clique sur <strong>Fraîcheur</strong> en haut ou tape <code>/fraicheur 240</code> en bas.
+          ${msg}
         </div>
       `;
     }
@@ -833,26 +894,28 @@
       let list = filtered.map(s => ({ ...s }));
 
       if (currentView === "spots_book") {
-        if (selectedBook !== "all") {
-          list = list
-            .map(s => {
-              const best = pickBestForBook(selectedBook, s.pricesByBook);
-              if (!best) return null;
-              return {
-                ...s,
-                book: selectedBook,
-                selection: best.sel,
-                odds: best.odd,
-                pinOdds: best.pinOdd,
-                edgePct: best.edgePct,
-                ev: `${best.edgePct >= 0 ? "+" : ""}${best.edgePct.toFixed(1)}% vs Pin`
-              };
-            })
-            .filter(Boolean)
-            .sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
-        } else {
-          list.sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
+        if (!selectedBook) {
+          renderKpis(0, []);
+          output.innerHTML = renderEmptyState("Choisis un bookmaker en bas (Winamax, Betclic, Unibet ou PMU) pour afficher ses spots.");
+          return;
         }
+
+        list = list
+          .map(s => {
+            const best = pickBestForBook(selectedBook, s.pricesByBook);
+            if (!best) return null;
+            return {
+              ...s,
+              book: selectedBook,
+              selection: best.sel,
+              odds: best.odd,
+              pinOdds: best.pinOdd,
+              edgePct: best.edgePct,
+              ev: `${best.edgePct >= 0 ? "+" : ""}${best.edgePct.toFixed(1)}% vs Pin`
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
       } else if (currentView === "spot_jour") {
         list.sort((a, b) => (b.edgePct ?? -999) - (a.edgePct ?? -999));
         list = list.slice(0, 1);
@@ -863,7 +926,10 @@
       renderKpis(list.length, list);
 
       if (!list.length) {
-        output.innerHTML = renderEmptyState();
+        output.innerHTML = renderEmptyState(
+          `Aucun spot frais (≤ ${maxAgeMinutes} min) trouvé dans <code>feed.json</code>.<br/>
+          Clique sur <strong>Fraîcheur</strong> en haut ou tape <code>/fraicheur 240</code> en bas.`
+        );
         return;
       }
 
@@ -883,7 +949,7 @@
             <div class="pick">${esc(s.selection || s.market || "Sélection")}</div>
             <div class="tags">
               ${sportLabel ? `<span class="tag sport">${esc(sportLabel)}</span>` : ""}
-              ${s.book ? `<span class="tag book">${esc(formatBook(s.book))}</span>` : ""}
+              ${s.book ? `<span class="${bookTagClass(s.book)}">${esc(formatBook(s.book))}</span>` : ""}
               <span class="tag odds">Cote ${esc(s.odds ?? "-")}</span>
               ${s.pinOdds ? `<span class="tag pin">Pin ${esc(s.pinOdds)}</span>` : ""}
               <span class="${evClass}">${esc(s.ev ?? "-")}</span>
@@ -901,6 +967,9 @@
         b.classList.toggle("active", b.dataset.view === view);
       });
       currentView = view;
+      if (view === "spots_book") {
+        selectedBook = null;
+      }
       viewLabel.textContent = label;
       render();
     }
@@ -953,7 +1022,7 @@
 
       if (lower === "/reset" || lower === "/clear") {
         activeSearchQuery = "";
-        selectedBook = "all";
+        selectedBook = null;
         render();
         setBotReply("Filtres réinitialisés.");
         return;
@@ -961,7 +1030,7 @@
 
       if (lower === "/top" || lower === "spot") {
         activeSearchQuery = "";
-        selectedBook = "all";
+        selectedBook = null;
         switchView("spot_jour", "Spot du jour");
         setBotReply("Affichage du meilleur spot sain.");
         return;
@@ -974,8 +1043,13 @@
           "/unibet": "unibet_fr",
           "/pmu": "pmu_fr"
         };
+        document.querySelectorAll("#shortcuts .nav-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.view === "spots_book");
+        });
+        currentView = "spots_book";
+        viewLabel.textContent = "Spots book / sport";
         selectedBook = map[lower];
-        switchView("spots_book", "Spots book / sport");
+        render();
         setBotReply(`Filtre book : ${formatBook(selectedBook)}.`);
         return;
       }
